@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the implementation window requested for a {@link com.thinklab.domain.model.ChangeRequest}
  * collided with an existing reservation on operation-window-service (its own {@code overlapsInTime}/
