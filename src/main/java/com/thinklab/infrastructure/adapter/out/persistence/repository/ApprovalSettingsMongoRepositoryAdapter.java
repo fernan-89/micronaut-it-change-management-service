@@ -1,19 +1,13 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.model.ApprovalSettings;
 import com.thinklab.domain.repository.ApprovalSettingsRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalSettingsDocument;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.ServiceDatabase;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import reactor.core.publisher.Mono;
 
 import java.util.Objects;
@@ -26,24 +20,14 @@ public class ApprovalSettingsMongoRepositoryAdapter implements ApprovalSettingsR
     static final String COLLECTION_NAME = "approval_settings";
     private static final String FIELD_ID = "_id";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public ApprovalSettingsMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : ChangeRequestMongoRepositoryAdapter.DEFAULT_DATABASE;
+    public ApprovalSettingsMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<ApprovalSettingsDocument> collection() {
-        return mongoClient.getDatabase(database)
-                .getCollection(COLLECTION_NAME, ApprovalSettingsDocument.class)
-                .withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, ApprovalSettingsDocument.class);
     }
 
     @Override

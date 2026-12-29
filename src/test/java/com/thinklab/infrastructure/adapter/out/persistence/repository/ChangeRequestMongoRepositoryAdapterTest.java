@@ -16,6 +16,7 @@ import com.thinklab.domain.model.ChangeRequest.ImpactLevel;
 import com.thinklab.domain.model.ChangeRequest.RiskLevel;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -61,7 +62,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("change_requests", ChangeRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ChangeRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db");
+        adapter = new ChangeRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db"));
 
         changeRequestId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
@@ -71,14 +72,12 @@ class ChangeRequestMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
-        ChangeRequestMongoRepositoryAdapter fallbackAdapter = new ChangeRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ChangeRequestDocument.class)))
                 .thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallbackAdapter.create(changeRequest)).expectNext(changeRequest).verifyComplete();
+        StepVerifier.create(adapter.create(changeRequest)).expectNext(changeRequest).verifyComplete();
     }
 
     @Test

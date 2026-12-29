@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The ChangeRequest aggregate through {@link ChangeRequestRepository} against a real MongoDB: every
  * granular update, tenant-scoped filtering, not-found handling, the database taken from
  * {@code mongodb.uri}, and the compound index
- * {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ChangeManagementIndexInitializer}
+ * the kit
  * creates at startup.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
