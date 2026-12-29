@@ -18,13 +18,13 @@ synchronously in the same request/response cycle (ADR-031/032). Scheduling a cha
 window reuses operation-window-service's existing collision detection wholesale, including its
 `CHANGE_FREEZE` blackout enforcement, rather than duplicating that logic here (ADR-033).
 
-Built with Java 21 and Micronaut 4.4.2 on a strict Hexagonal Architecture and a fully reactive stack
+Built with Java 25 and Micronaut 5 on a strict Hexagonal Architecture and a fully reactive stack
 (Project Reactor, reactive MongoDB driver).
 
 ## Technology Stack
 
-* **Runtime:** Java 21 LTS
-* **Framework:** Micronaut 4.4.2 (AOT optimized, reflection-free DI and Serde)
+* **Runtime:** Java 25 LTS
+* **Framework:** Micronaut 5 (AOT optimized, reflection-free DI and Serde)
 * **Reactive Engine:** Project Reactor (Mono / Flux)
 * **Persistence:** Reactive MongoDB (`thinklab_it_change_management_db`, collection `change_requests`), BSON UUID standard representation, compound `(organisationId, status)` index
 * **Cross-service integration:** synchronous declarative HTTP clients to workflow-approval-service (approval routing/decision) and operation-window-service (implementation-window scheduling) - no events (ADR-032)
