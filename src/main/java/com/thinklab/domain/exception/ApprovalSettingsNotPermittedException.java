@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the caller's role may not set the CAB and ECAB policy of the tenant (ADR-039): that needs ADMIN or SERVICE.
  *

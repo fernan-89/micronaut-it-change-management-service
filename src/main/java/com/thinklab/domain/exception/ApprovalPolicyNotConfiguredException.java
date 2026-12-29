@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the tenant has no CAB/ECAB ApprovalPolicy configured (ADR-039), so a change that needs one cannot be routed. It never
  * falls back to another tenant's policy.

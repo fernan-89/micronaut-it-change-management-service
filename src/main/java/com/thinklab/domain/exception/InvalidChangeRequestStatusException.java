@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: Indicates an illegal lifecycle transition on a
  * {@link com.thinklab.domain.model.ChangeRequest} (e.g. scheduling a change that isn't {@code APPROVED},

@@ -1,5 +1,7 @@
 package com.thinklab.domain.exception;
 
+import com.thinklab.kit.domain.BusinessException;
+
 /**
  * Domain Exception: the caller's role may not waive a CHANGE_FREEZE (ADR-035). The change itself is fine and can still be
  * scheduled without the override.
