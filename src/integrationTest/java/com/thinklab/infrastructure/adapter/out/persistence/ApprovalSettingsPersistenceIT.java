@@ -1,5 +1,6 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import com.thinklab.kit.test.Containers;
 import com.thinklab.domain.model.ApprovalSettings;
 import com.thinklab.domain.repository.ApprovalSettingsRepository;
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest;
@@ -26,7 +27,7 @@ class ApprovalSettingsPersistenceIT implements TestPropertyProvider {
 
     @Override
     public Map<String, String> getProperties() {
-        return Map.of("mongodb.uri", MongoContainer.uri(DATABASE));
+        return Map.of("mongodb.uri", Containers.mongoUri(DATABASE));
     }
 
     @Inject
