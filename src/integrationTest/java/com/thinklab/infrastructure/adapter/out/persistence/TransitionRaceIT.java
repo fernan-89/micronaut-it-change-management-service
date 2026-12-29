@@ -129,6 +129,10 @@ class TransitionRaceIT implements TestPropertyProvider {
         return results.collectList().block(Duration.ofSeconds(30));
     }
 
+    private static Mono<String> outcome(Mono<Void> request) {
+        return request.thenReturn("OK").onErrorResume(e -> Mono.just(e.getClass().getSimpleName()));
+    }
+
     @Test
     @DisplayName("ten submits of one draft at once: exactly one wins, the others are refused with a conflict")
     void tenSubmitsAtOnce() {
@@ -150,10 +154,17 @@ class TransitionRaceIT implements TestPropertyProvider {
     void submitAgainstCancel() {
         ChangeRequest change = draft();
 
-        List<String> results = outcomes(Flux.just(ControlChangeRequestUseCase.Action.SUBMIT, ControlChangeRequestUseCase.Action.CANCEL)
-                .flatMap(action -> control.execute(change.getId(), change.getOrganisationId(), action, EXECUTOR).thenReturn("OK").onErrorResume(e -> Mono.just("CONFLICT")), 2));
+        // Both requests read the change before either writes. Through the use case, the cancel could read what the submit wrote, and
+        // cancelling a change that is SUBMITTED is allowed: two winners, one after the other, and no race.
+        ChangeRequest first = repository.findById(change.getId(), change.getOrganisationId()).block();
+        ChangeRequest second = repository.findById(change.getId(), change.getOrganisationId()).block();
+
+        List<String> results = outcomes(Flux.merge(
+                outcome(repository.updateStatus(change.getId(), ChangeStatus.SUBMITTED, first.submit(EXECUTOR))),
+                outcome(repository.updateStatus(change.getId(), ChangeStatus.CANCELLED, second.cancel(EXECUTOR)))));
 
         assertEquals(1, results.stream().filter("OK"::equals).count(), results.toString());
+        assertEquals(1, results.stream().filter(InvalidChangeRequestStatusException.class.getSimpleName()::equals).count(), results.toString());
         ChangeRequest stored = repository.findById(change.getId(), change.getOrganisationId()).block();
         assertEquals(2, stored.getAuditTrail().size());
         assertEquals(stored.getStatus(), stored.getAuditTrail().get(1).toStatus());
