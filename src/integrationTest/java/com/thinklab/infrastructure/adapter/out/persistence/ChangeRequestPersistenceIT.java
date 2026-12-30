@@ -1,5 +1,9 @@
 package com.thinklab.infrastructure.adapter.out.persistence;
 
+import java.util.stream.Stream;
+import java.time.Duration;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import com.thinklab.kit.test.Containers;
 import com.mongodb.client.model.Filters;
 import com.mongodb.reactivestreams.client.MongoClient;
@@ -38,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The ChangeRequest aggregate through {@link ChangeRequestRepository} against a real MongoDB: every
  * granular update, tenant-scoped filtering, not-found handling, the database taken from
  * {@code mongodb.uri}, and the compound index
- * {@link com.thinklab.infrastructure.adapter.out.persistence.repository.ChangeManagementIndexInitializer}
+ * the kit
  * creates at startup.
  */
 @MicronautTest(packages = "com.thinklab", transactional = false)
@@ -153,8 +157,8 @@ class ChangeRequestPersistenceIT implements TestPropertyProvider {
         changeRequests.updateStatus(cancelled.getId(), ChangeStatus.CANCELLED,
                 audit("CANCELLED", ChangeStatus.DRAFT, ChangeStatus.CANCELLED)).block();
 
-        assertEquals(Set.of(fromOrg.getId(), cancelled.getId()), ids(changeRequests.findAllByOrganisationId(organisation, null).collectList().block()));
-        assertEquals(Set.of(cancelled.getId()), ids(changeRequests.findAllByOrganisationId(organisation, ChangeStatus.CANCELLED).collectList().block()));
+        assertEquals(Set.of(fromOrg.getId(), cancelled.getId()), ids(changeRequests.findAllByOrganisationId(organisation, null, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
+        assertEquals(Set.of(cancelled.getId()), ids(changeRequests.findAllByOrganisationId(organisation, ChangeStatus.CANCELLED, PageRequest.first()).flatMapIterable(Page::items).collectList().block()));
     }
 
     @Test
@@ -218,5 +222,21 @@ class ChangeRequestPersistenceIT implements TestPropertyProvider {
         changeRequests.acquireRemoteStepLease(created.getId(), ChangeStatus.CAB_REVIEW).block();
         assertThrows(ChangeRequestNotFoundException.class, () -> changeRequests.acquireRemoteStepLease(UUID.randomUUID(), ChangeStatus.DRAFT).block());
         changeRequests.releaseRemoteStepLease(UUID.randomUUID()).block();
+    }
+
+    @Test
+    @DisplayName("the list comes in parts, newest first: what is created in between repeats nothing and leaves nothing out")
+    void changeRequestsInParts() {
+        UUID organisation = UUID.randomUUID();
+        List<UUID> stored = Flux.range(0, 5).delayElements(Duration.ofMillis(5)).concatMap(i -> changeRequests.create(newChangeRequest(organisation, UUID.randomUUID()))).map(ChangeRequest::getId).collectList().block();
+
+        Page<ChangeRequest> first = changeRequests.findAllByOrganisationId(organisation, null, PageRequest.of(2, null)).block();
+        changeRequests.create(newChangeRequest(organisation, UUID.randomUUID())).block();
+        Page<ChangeRequest> second = changeRequests.findAllByOrganisationId(organisation, null, PageRequest.of(2, first.next())).block();
+        Page<ChangeRequest> last = changeRequests.findAllByOrganisationId(organisation, null, PageRequest.of(2, second.next())).block();
+
+        List<UUID> read = Stream.of(first, second, last).flatMap(part -> part.items().stream()).map(ChangeRequest::getId).toList();
+        assertEquals(stored.reversed(), read);
+        assertNull(last.next());
     }
 }

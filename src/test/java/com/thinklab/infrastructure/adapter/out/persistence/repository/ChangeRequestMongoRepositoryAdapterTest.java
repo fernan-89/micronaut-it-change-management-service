@@ -16,6 +16,9 @@ import com.thinklab.domain.model.ChangeRequest.ImpactLevel;
 import com.thinklab.domain.model.ChangeRequest.RiskLevel;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
+import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -34,6 +37,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.Mockito.verify;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -61,7 +65,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("change_requests", ChangeRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ChangeRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db");
+        adapter = new ChangeRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db"));
 
         changeRequestId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
@@ -71,14 +75,12 @@ class ChangeRequestMongoRepositoryAdapterTest {
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
-        ChangeRequestMongoRepositoryAdapter fallbackAdapter = new ChangeRequestMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("a create answers what it stored")
+    void createAnswersWhatItStored() {
         when(mongoCollection.insertOne(any(ChangeRequestDocument.class)))
                 .thenReturn(Mono.just(InsertOneResult.acknowledged(new BsonObjectId(new ObjectId()))));
 
-        StepVerifier.create(fallbackAdapter.create(changeRequest)).expectNext(changeRequest).verifyComplete();
+        StepVerifier.create(adapter.create(changeRequest)).expectNext(changeRequest).verifyComplete();
     }
 
     @Test
@@ -93,7 +95,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findById maps the found document back to the domain aggregate")
     void findById() {
-        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -110,7 +112,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findAllByOrganisationId applies the optional status filter")
     void findAllByOrganisationId() {
-        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ChangeRequestDocument> subscriber = invocation.getArgument(0);
@@ -118,8 +120,8 @@ class ChangeRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 
     @Test

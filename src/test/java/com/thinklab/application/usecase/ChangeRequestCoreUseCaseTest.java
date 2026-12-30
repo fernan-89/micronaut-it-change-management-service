@@ -14,16 +14,18 @@ import com.thinklab.domain.model.ChangeRequest.ImpactLevel;
 import com.thinklab.domain.model.ChangeRequest.RiskLevel;
 import com.thinklab.domain.repository.ChangeRequestRepository;
 import com.thinklab.kit.domain.HashServicePort;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -97,10 +99,10 @@ class ChangeRequestCoreUseCaseTest {
     @Test
     @DisplayName("retrieveAll: delegates to the repository's tenant-scoped, optionally status-filtered query")
     void retrieveAll() {
-        when(changeRequestRepository.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT)).thenReturn(Flux.just(newChangeRequest()));
+        when(changeRequestRepository.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT, PageRequest.first())).thenReturn(Mono.just(new Page<>(List.of(newChangeRequest()), null)));
         RetrieveChangeRequestsUseCase useCase = new RetrieveChangeRequestsUseCase(changeRequestRepository);
 
-        StepVerifier.create(useCase.execute(organisationId, ChangeStatus.DRAFT)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(useCase.execute(organisationId, ChangeStatus.DRAFT, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 
     // --- UpdateChangeRequestUseCase ---

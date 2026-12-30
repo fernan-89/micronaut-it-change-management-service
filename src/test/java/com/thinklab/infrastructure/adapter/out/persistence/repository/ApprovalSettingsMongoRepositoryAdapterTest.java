@@ -8,6 +8,7 @@ import com.mongodb.reactivestreams.client.MongoCollection;
 import com.mongodb.reactivestreams.client.MongoDatabase;
 import com.thinklab.domain.model.ApprovalSettings;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ApprovalSettingsDocument;
+import com.thinklab.kit.data.ServiceDatabase;
 import org.bson.conversions.Bson;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,18 +48,16 @@ class ApprovalSettingsMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("approval_settings", ApprovalSettingsDocument.class)).thenReturn(collection);
         lenient().when(collection.withCodecRegistry(any())).thenReturn(collection);
-        adapter = new ApprovalSettingsMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db");
+        adapter = new ApprovalSettingsMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db"));
     }
 
     @Test
-    @DisplayName("the database falls back to the default name when the URI has none")
-    void databaseFallback() {
-        when(mongoClient.getDatabase(ChangeRequestMongoRepositoryAdapter.DEFAULT_DATABASE)).thenReturn(mongoDatabase);
-        ApprovalSettingsMongoRepositoryAdapter fallback = new ApprovalSettingsMongoRepositoryAdapter(mongoClient, "mongodb://localhost:27017");
+    @DisplayName("an organisation that never chose has no settings")
+    void nothingChosen() {
         when(collection.find(any(Bson.class))).thenReturn(find);
         when(find.first()).thenReturn(Mono.empty());
 
-        StepVerifier.create(fallback.findByOrganisationId(tenant)).verifyComplete();
+        StepVerifier.create(adapter.findByOrganisationId(tenant)).verifyComplete();
     }
 
     @Test

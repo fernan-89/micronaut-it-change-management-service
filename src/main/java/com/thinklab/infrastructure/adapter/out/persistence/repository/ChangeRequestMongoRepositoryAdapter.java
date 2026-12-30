@@ -1,10 +1,7 @@
 package com.thinklab.infrastructure.adapter.out.persistence.repository;
 
-import com.mongodb.ConnectionString;
-import com.mongodb.MongoClientSettings;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
-import com.mongodb.reactivestreams.client.MongoClient;
 import com.mongodb.reactivestreams.client.MongoCollection;
 import com.thinklab.domain.exception.ChangeRequestNotFoundException;
 import com.thinklab.domain.exception.InvalidChangeRequestStatusException;
@@ -17,21 +14,20 @@ import com.thinklab.domain.repository.ChangeRequestRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
-import io.micronaut.context.annotation.Property;
+import com.thinklab.kit.data.ListOrder;
+import com.thinklab.kit.data.MongoPages;
+import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import jakarta.inject.Singleton;
-import org.bson.codecs.configuration.CodecRegistries;
-import org.bson.codecs.configuration.CodecRegistry;
-import org.bson.codecs.pojo.PojoCodecProvider;
 import org.bson.conversions.Bson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -43,8 +39,8 @@ import java.util.UUID;
 public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestRepository {
 
     private static final Logger log = LoggerFactory.getLogger(ChangeRequestMongoRepositoryAdapter.class);
-    static final String DEFAULT_DATABASE = "thinklab_it_change_management_db";
     static final String COLLECTION_NAME = "change_requests";
+    static final ListOrder<ChangeRequestDocument> NEWEST_FIRST = ListOrder.descending("createdAt", ChangeRequestDocument::getCreatedAt, ChangeRequestDocument::getId);
     /** The short exclusive lease a remote step (approval request, window reservation) holds on a change; not part of the domain. */
     static final String FIELD_LEASE = "remoteStepLeaseUntil";
     static final java.time.Duration REMOTE_STEP_LEASE = java.time.Duration.ofMinutes(2);
@@ -52,24 +48,14 @@ public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestReposit
     private static final String FIELD_UPDATED_AT = "updatedAt";
     private static final String FIELD_AUDIT_TRAIL = "auditTrail";
 
-    private static final CodecRegistry POJO_CODEC_REGISTRY = CodecRegistries.fromRegistries(
-            MongoClientSettings.getDefaultCodecRegistry(),
-            CodecRegistries.fromProviders(PojoCodecProvider.builder().automatic(true).build())
-    );
+    private final ServiceDatabase database;
 
-    private final MongoClient mongoClient;
-    private final String database;
-
-    public ChangeRequestMongoRepositoryAdapter(MongoClient mongoClient, @Property(name = "mongodb.uri") String mongoUri) {
-        this.mongoClient = mongoClient;
-        String configured = new ConnectionString(Objects.requireNonNull(mongoUri, "mongodb.uri cannot be null.")).getDatabase();
-        this.database = configured != null ? configured : DEFAULT_DATABASE;
+    public ChangeRequestMongoRepositoryAdapter(ServiceDatabase database) {
+        this.database = database;
     }
 
     private MongoCollection<ChangeRequestDocument> getCollection() {
-        return mongoClient.getDatabase(database)
-                .getCollection(COLLECTION_NAME, ChangeRequestDocument.class)
-                .withCodecRegistry(POJO_CODEC_REGISTRY);
+        return database.collection(COLLECTION_NAME, ChangeRequestDocument.class);
     }
 
     @Override
@@ -87,15 +73,14 @@ public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestReposit
     }
 
     @Override
-    public Flux<ChangeRequest> findAllByOrganisationId(UUID organisationId, ChangeStatus status) {
+    public Mono<Page<ChangeRequest>> findAllByOrganisationId(UUID organisationId, ChangeStatus status, PageRequest part) {
         List<Bson> filters = new ArrayList<>();
         filters.add(Filters.eq("organisationId", organisationId));
         if (status != null) {
             filters.add(Filters.eq("status", status.name()));
         }
 
-        return Flux.from(getCollection().find(Filters.and(filters)))
-                .map(ChangeRequestPersistenceMapper::toDomain);
+        return MongoPages.read(getCollection(), Filters.and(filters), NEWEST_FIRST, part, FIELD_AUDIT_TRAIL).map(page -> page.map(ChangeRequestPersistenceMapper::toDomain));
     }
 
     @Override
