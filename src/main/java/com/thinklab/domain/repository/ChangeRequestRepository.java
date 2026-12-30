@@ -5,7 +5,8 @@ import com.thinklab.domain.model.ChangeRequest.ChangeRequestAuditEntry;
 import com.thinklab.domain.model.ChangeRequest.ChangeStatus;
 import com.thinklab.domain.model.ChangeRequest.ImpactLevel;
 import com.thinklab.domain.model.ChangeRequest.RiskLevel;
-import reactor.core.publisher.Flux;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
@@ -27,7 +28,8 @@ public interface ChangeRequestRepository {
 
     Mono<ChangeRequest> findById(UUID id, UUID organisationId);
 
-    Flux<ChangeRequest> findAllByOrganisationId(UUID organisationId, ChangeStatus status);
+    /** One part of the list, newest first, without the audit trail of each. */
+    Mono<Page<ChangeRequest>> findAllByOrganisationId(UUID organisationId, ChangeStatus status, PageRequest part);
 
     /**
      * Every {@code update*} below is a <b>guarded write</b> (platform race audit): it applies only if the change still has the status the caller read,

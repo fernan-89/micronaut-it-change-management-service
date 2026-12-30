@@ -23,7 +23,7 @@ class DeclaredIndexesTest {
         ChangeRequestIndexes declared = new ChangeRequestIndexes();
 
         assertEquals(ChangeRequestMongoRepositoryAdapter.COLLECTION_NAME, declared.collection());
-        assertEquals(List.of("organisationId_1_status_1"), names(declared, index -> true));
+        assertEquals(List.of("organisationId_1_status_1", "organisationId_1_createdAt_-1__id_-1"), names(declared, index -> true));
         assertEquals(List.of(), names(declared, index -> index.getOptions().isUnique()));
     }
 }

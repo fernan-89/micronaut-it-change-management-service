@@ -20,6 +20,7 @@ public class ChangeRequestIndexes implements DeclaredIndexes {
     @Override
     public List<IndexModel> indexes() {
         return List.of(
-                new IndexModel(Indexes.ascending("organisationId", "status"), new IndexOptions().name("organisationId_1_status_1")));
+                new IndexModel(Indexes.ascending("organisationId", "status"), new IndexOptions().name("organisationId_1_status_1")),
+                ChangeRequestMongoRepositoryAdapter.NEWEST_FIRST.index("organisationId"));
     }
 }

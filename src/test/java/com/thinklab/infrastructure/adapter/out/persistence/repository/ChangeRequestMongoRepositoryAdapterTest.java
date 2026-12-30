@@ -17,6 +17,8 @@ import com.thinklab.domain.model.ChangeRequest.RiskLevel;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.page.Page;
+import com.thinklab.kit.page.PageRequest;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -35,6 +37,7 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.mockito.Answers.RETURNS_SELF;
 import static org.mockito.Mockito.verify;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -92,7 +95,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findById maps the found document back to the domain aggregate")
     void findById() {
-        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         when(publisher.first()).thenReturn(publisher);
         doAnswer(invocation -> {
@@ -109,7 +112,7 @@ class ChangeRequestMongoRepositoryAdapterTest {
     @Test
     @DisplayName("findAllByOrganisationId applies the optional status filter")
     void findAllByOrganisationId() {
-        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class);
+        FindPublisher<ChangeRequestDocument> publisher = mock(FindPublisher.class, RETURNS_SELF);
         when(mongoCollection.find(any(Bson.class))).thenReturn(publisher);
         doAnswer(invocation -> {
             org.reactivestreams.Subscriber<ChangeRequestDocument> subscriber = invocation.getArgument(0);
@@ -117,8 +120,8 @@ class ChangeRequestMongoRepositoryAdapterTest {
             return null;
         }).when(publisher).subscribe(any());
 
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT)).expectNextCount(1).verifyComplete();
-        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, ChangeStatus.DRAFT, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
+        StepVerifier.create(adapter.findAllByOrganisationId(organisationId, null, PageRequest.first()).flatMapIterable(Page::items)).expectNextCount(1).verifyComplete();
     }
 
     @Test

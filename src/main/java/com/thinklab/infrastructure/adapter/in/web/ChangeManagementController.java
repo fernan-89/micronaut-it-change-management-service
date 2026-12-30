@@ -24,7 +24,10 @@ import com.thinklab.application.usecase.RouteForApprovalUseCase;
 import com.thinklab.application.usecase.ScheduleChangeRequestUseCase;
 import com.thinklab.application.usecase.UpdateChangeRequestUseCase;
 import com.thinklab.domain.model.ChangeRequest.ChangeStatus;
+import com.thinklab.kit.page.PageRequest;
+import com.thinklab.kit.web.PageResponse;
 import io.micronaut.core.annotation.Nullable;
+import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.annotation.Body;
 import io.micronaut.http.annotation.Controller;
@@ -125,12 +128,18 @@ public class ChangeManagementController {
         return retrieveChangeRequestUseCase.execute(id, UUID.fromString(tenantId)).map(HttpResponse::ok);
     }
 
-    /** Behavior Qualifier: {@code retrieve} (collection). Filterable by {@code status}. */
+    /**
+     * Behavior Qualifier: {@code retrieve} (collection). Filterable by {@code status}. Newest first, {@code limit} at a time (100, at most 500),
+     * with the next part in the {@code Link} header (kit ADR-018).
+     */
     @Get("/retrieve")
-    public Mono<List<ChangeRequestResponse>> retrieveAll(
-            @Header(TENANT_HEADER) @NotBlank String tenantId, @QueryValue @Nullable ChangeStatus status
+    public Mono<HttpResponse<List<ChangeRequestResponse>>> retrieveAll(
+            HttpRequest<?> request,
+            @Header(TENANT_HEADER) @NotBlank String tenantId, @QueryValue @Nullable ChangeStatus status,
+            @QueryValue @Nullable Integer limit,
+            @QueryValue @Nullable String cursor
     ) {
-        return Mono.defer(() -> retrieveChangeRequestsUseCase.execute(UUID.fromString(tenantId), status).collectList());
+        return Mono.defer(() -> retrieveChangeRequestsUseCase.execute(UUID.fromString(tenantId), status, PageRequest.of(limit, cursor))).map(page -> PageResponse.of(request, page));
     }
 
     /** Behavior Qualifier: {@code update}. */

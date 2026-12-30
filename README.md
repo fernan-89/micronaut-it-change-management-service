@@ -78,7 +78,7 @@ verbatim to workflow-approval-service - not an operator identity (ADR-032). Ther
 |---|---|
 | initiate | `POST /it-change-management/v1/initiate` |
 | retrieve (single) | `GET /it-change-management/v1/{id}/retrieve` |
-| retrieve (collection, filter `status`) | `GET /it-change-management/v1/retrieve` |
+| retrieve (collection, filter `status`) | `GET /it-change-management/v1/retrieve`: comes in parts, newest first, 100 at a time and at most 500 with `limit`, the address of the next one in the `Link` header (kit ADR-018) |
 | update | `PUT /it-change-management/v1/{id}/update` |
 | control/submit | `PUT /it-change-management/v1/{id}/control/submit` |
 | assess | `PUT /it-change-management/v1/{id}/assess` |
