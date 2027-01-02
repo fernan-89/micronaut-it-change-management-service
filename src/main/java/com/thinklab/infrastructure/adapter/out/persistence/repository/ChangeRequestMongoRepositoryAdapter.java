@@ -14,6 +14,7 @@ import com.thinklab.domain.repository.ChangeRequestRepository;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.AuditEntryDocument;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
+import com.thinklab.infrastructure.adapter.out.event.StateChangeEvents;
 import com.thinklab.kit.data.ListOrder;
 import com.thinklab.kit.data.MongoPages;
 import com.thinklab.kit.data.ServiceDatabase;
@@ -49,9 +50,11 @@ public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestReposit
     private static final String FIELD_AUDIT_TRAIL = "auditTrail";
 
     private final ServiceDatabase database;
+    private final StateChangeEvents events;
 
-    public ChangeRequestMongoRepositoryAdapter(ServiceDatabase database) {
+    public ChangeRequestMongoRepositoryAdapter(ServiceDatabase database, StateChangeEvents events) {
         this.database = database;
+        this.events = events;
     }
 
     private MongoCollection<ChangeRequestDocument> getCollection() {
@@ -63,7 +66,7 @@ public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestReposit
         log.debug("[PERSISTENCE] Monolithic create for ChangeRequest Aggregate: {}", changeRequest.getId());
 
         ChangeRequestDocument document = ChangeRequestPersistenceMapper.toDocument(changeRequest);
-        return Mono.from(getCollection().insertOne(document)).map(result -> changeRequest);
+        return Mono.from(getCollection().insertOne(document)).flatMap(result -> events.publish(changeRequest.getOrganisationId(), changeRequest.getId(), null, changeRequest.getStatus(), changeRequest.getRiskLevel()).thenReturn(changeRequest));
     }
 
     @Override
@@ -194,7 +197,13 @@ public class ChangeRequestMongoRepositoryAdapter implements ChangeRequestReposit
     private Mono<Void> executeUpdate(UUID id, ChangeRequestAuditEntry auditEntry, Bson update) {
         Bson filter = Filters.and(Filters.eq(FIELD_ID, id), Filters.eq("status", auditEntry.fromStatus().name()));
         return Mono.from(getCollection().updateOne(filter, update))
-                .flatMap(result -> result.getMatchedCount() > 0 ? Mono.<Void>empty() : missed(id, "the change was changed by someone else while this change was being recorded"));
+                .flatMap(result -> result.getMatchedCount() > 0 ? told(id, auditEntry) : missed(id, "the change was changed by someone else while this change was being recorded"));
+    }
+
+    /** The write names the change only by its id, so what the event needs is read, and only when the status moved. */
+    private Mono<Void> told(UUID id, ChangeRequestAuditEntry entry) {
+        return entry.fromStatus() == entry.toStatus() ? Mono.empty() : Mono.from(getCollection().find(Filters.eq(FIELD_ID, id)).first()).map(ChangeRequestPersistenceMapper::toDomain)
+                .flatMap(change -> events.publish(change.getOrganisationId(), id, entry.fromStatus(), entry.toStatus(), change.getRiskLevel()));
     }
 
     /** No match is a 404 when the change does not exist and a conflict when it does (someone else got there first). */
