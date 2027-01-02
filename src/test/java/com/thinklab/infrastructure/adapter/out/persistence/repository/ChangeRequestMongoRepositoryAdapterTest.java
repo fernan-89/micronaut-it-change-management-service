@@ -8,17 +8,20 @@ import com.mongodb.reactivestreams.client.MongoCollection;
 import com.mongodb.reactivestreams.client.MongoDatabase;
 import com.thinklab.domain.exception.ChangeRequestNotFoundException;
 import com.thinklab.domain.exception.InvalidChangeRequestStatusException;
-import com.thinklab.domain.model.ChangeRequest;
 import com.thinklab.domain.model.ChangeRequest.ChangeRequestAuditEntry;
 import com.thinklab.domain.model.ChangeRequest.ChangeStatus;
 import com.thinklab.domain.model.ChangeRequest.ChangeType;
 import com.thinklab.domain.model.ChangeRequest.ImpactLevel;
 import com.thinklab.domain.model.ChangeRequest.RiskLevel;
-import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
+import com.thinklab.domain.model.ChangeRequest;
+import com.thinklab.infrastructure.adapter.out.event.StateChangeEvents;
 import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument.ChangeRequestPersistenceMapper;
+import com.thinklab.infrastructure.adapter.out.persistence.entity.ChangeRequestDocument;
 import com.thinklab.kit.data.ServiceDatabase;
+import com.thinklab.kit.events.NoopOutboxStore;
 import com.thinklab.kit.page.Page;
 import com.thinklab.kit.page.PageRequest;
+import io.micronaut.serde.ObjectMapper;
 import org.bson.BsonObjectId;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -50,6 +53,7 @@ import static org.mockito.Mockito.when;
 @SuppressWarnings("unchecked")
 class ChangeRequestMongoRepositoryAdapterTest {
 
+    private final StateChangeEvents events = new StateChangeEvents(new NoopOutboxStore(), mock(ObjectMapper.class));
     @Mock private MongoClient mongoClient;
     @Mock private MongoDatabase mongoDatabase;
     @Mock private MongoCollection<ChangeRequestDocument> mongoCollection;
@@ -65,13 +69,30 @@ class ChangeRequestMongoRepositoryAdapterTest {
         lenient().when(mongoClient.getDatabase("thinklab_it_change_management_db")).thenReturn(mongoDatabase);
         lenient().when(mongoDatabase.getCollection("change_requests", ChangeRequestDocument.class)).thenReturn(mongoCollection);
         lenient().when(mongoCollection.withCodecRegistry(any())).thenReturn(mongoCollection);
-        adapter = new ChangeRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db"));
+        adapter = new ChangeRequestMongoRepositoryAdapter(new ServiceDatabase(mongoClient, "mongodb://localhost:27017/thinklab_it_change_management_db"), events);
 
         changeRequestId = UUID.randomUUID();
         organisationId = UUID.randomUUID();
         changeRequest = ChangeRequest.createNew(changeRequestId, organisationId, UUID.randomUUID(), "t", "d",
                 ChangeType.NORMAL, Set.of(UUID.randomUUID()), null, "op-1");
         entry = new ChangeRequestAuditEntry(Instant.now(), "ACTION", "op-1", ChangeStatus.DRAFT, ChangeStatus.SUBMITTED, "detail");
+        FindPublisher<ChangeRequestDocument> stored = mock(FindPublisher.class, RETURNS_SELF);
+        lenient().when(mongoCollection.find(any(Bson.class))).thenReturn(stored);
+        lenient().when(stored.first()).thenReturn(stored);
+        lenient().doAnswer(invocation -> {
+            Flux.just(ChangeRequestPersistenceMapper.toDocument(changeRequest)).subscribe((org.reactivestreams.Subscriber<ChangeRequestDocument>) invocation.getArgument(0));
+            return null;
+        }).when(stored).subscribe(any());
+    }
+
+    @Test
+    @DisplayName("a change of the words alone reads nothing more: there is nothing to tell")
+    void sameStatus() {
+        when(mongoCollection.updateOne(any(Bson.class), any(Bson.class))).thenReturn(Mono.just(UpdateResult.acknowledged(1, 1L, null)));
+
+        StepVerifier.create(adapter.updateBasicInfo(changeRequestId, "t", "d", new ChangeRequestAuditEntry(Instant.now(), "UPDATED", "op-1", ChangeStatus.DRAFT, ChangeStatus.DRAFT, "x"))).verifyComplete();
+
+        org.mockito.Mockito.verify(mongoCollection, org.mockito.Mockito.never()).find(any(Bson.class));
     }
 
     @Test

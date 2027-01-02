@@ -27,7 +27,8 @@ Built with Java 25 and Micronaut 5 on a strict Hexagonal Architecture and a full
 * **Framework:** Micronaut 5 (AOT optimized, reflection-free DI and Serde)
 * **Reactive Engine:** Project Reactor (Mono / Flux)
 * **Persistence:** Reactive MongoDB (`thinklab_it_change_management_db`, collection `change_requests`), BSON UUID standard representation, compound `(organisationId, status)` index
-* **Cross-service integration:** synchronous declarative HTTP clients to workflow-approval-service (approval routing/decision) and operation-window-service (implementation-window scheduling) - no events (ADR-032)
+* **Cross-service integration:** synchronous declarative HTTP clients to workflow-approval-service (approval routing/decision) and operation-window-service (implementation-window scheduling) (ADR-032)
+* **Events:** with `THINKLAB_EVENTS_ENABLED` on, `change.opened`, `change.changed` and `change.closed` through the outbox, for the integration hub (ADR-040): what it is and how it stands, never a word that somebody wrote
 * **Observability:** W3C Trace Context, SLF4J/Logback, Reactor MDC bridge
 * **Containerization:** Google Distroless (nonroot), read-only root filesystem
 * **Testing:** JUnit 5, Mockito, Reactor Test (FSM, use cases, controller, adapters, mapper, index initializer)
@@ -145,7 +146,7 @@ docker build -t thinklab-it-change-management-service:latest .
 `docs/adr/`: 001 hexagonal reactive stack · 005 UUID identity sovereignty · 013 BIAN service domain
 conventions · 019 HTTP 409 for state conflicts · 030 lifecycle (named actions) · 031 STANDARD changes
 pre-approved · 032 synchronous integration with approval/scheduling · 033 scheduling reuses
-operation-window's collision detection.
+operation-window's collision detection · 040 events when the status changes.
 
 ### Automated Tests
 

@@ -39,10 +39,8 @@ thinklab:
     client-secret: ${THINKLAB_CLIENT_SECRET:}
 
   # ----------------------------------------------------------------------------------------------
-  # Event backbone (kit ADR-003). This service publishes and consumes no events - both cross-service
-  # integrations (workflow-approval, operation-window) are synchronous HTTP instead (ADR-032). This
-  # block stays present only because the kit's OutboxRelay/NatsConnectionFactory beans exist
-  # unconditionally, gated by this same property; it must remain false here.
+  # Event backbone (kit ADR-003): publishes when one is opened, changes status or ends (ADR-040), for the integration hub.
+  # Off by default; set THINKLAB_EVENTS_ENABLED=true to publish to NATS JetStream locally.
   # ----------------------------------------------------------------------------------------------
   events:
     enabled: ${THINKLAB_EVENTS_ENABLED:false}
